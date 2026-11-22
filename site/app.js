@@ -4,7 +4,7 @@ const TARGETS = [
 	['react', 'React 19.3.1'],
 	['main', 'Preact main (`<preact-island>`)'],
 	['newOnMain', 'MaxwellCohen/preact#4 alone, render-to-string `main`'],
-	['feature', 'Reverted DPU work, every upstream fix (`feature/dpu-streaming`)'],
+	['feature', 'preactjs/preact#5401 + preactjs/preact-render-to-string#504 (the reverted DPU work, with every upstream fix)'],
 	['island', 'Step 1: boundary ranges + `<preact-island>` (MaxwellCohen/preact#4 + MaxwellCohen/preact-render-to-string#12)'],
 	['dpu', 'Step 2: boundary ranges + `<template for>` (MaxwellCohen/preact#4 + MaxwellCohen/preact-render-to-string#11)']
 ];
@@ -373,20 +373,64 @@ $('cards').addEventListener('click', async (ev) => {
 		}
 		b.disabled = false;
 	} else if (b.classList.contains('rb')) {
-		const name = card.dataset.n, sc = byName[name];
-		const first = TARGETS.map(([k]) => ((recorded[k] || {})[name] || {}).examples).find((e) => e && e.length);
-		try {
-			if (first) return await runLive(card, name, first[0].order || '', first[0].schedule);
-			const [, data] = await load(TARGETS[0][0]);
-			const rec = data.scenarios[name].find((r) => r.writes) || data.scenarios[name][0];
-			const g = makeGen({ seed: (Date.now() % 100000) + 1, split: 0.35, cut: 0.1 });
-			await runLive(card, name, rec.order.join(''), g.genSchedule(sc, (rec.writes || [1]).length - 1));
-		} catch (err) {
-			card.querySelector('.st').textContent = 'Failed: ' + (err && err.message || err);
-			b.disabled = false;
-		}
+		await runCard(card);
 	}
 });
+
+// "Run in this browser" for one card: the first recorded failure's order and
+// schedule, or a random schedule when no build failed this tree
+async function runCard(card) {
+	const name = card.dataset.n, sc = byName[name];
+	const first = TARGETS.map(([k]) => ((recorded[k] || {})[name] || {}).examples).find((e) => e && e.length);
+	try {
+		if (first) return await runLive(card, name, first[0].order || '', first[0].schedule);
+		const [, data] = await load(TARGETS[0][0]);
+		const rec = data.scenarios[name].find((r) => r.writes) || data.scenarios[name][0];
+		const g = makeGen({ seed: (Date.now() % 100000) + 1, split: 0.35, cut: 0.1 });
+		await runLive(card, name, rec.order.join(''), g.genSchedule(sc, (rec.writes || [1]).length - 1));
+	} catch (err) {
+		card.querySelector('.st').textContent = 'Failed: ' + (err && err.message || err);
+		card.querySelector('.rb').disabled = false;
+	}
+}
+
+// "Run all in this browser": every card the filters show, two at a time
+let runningAll = false, stopAll = false;
+$('f-runall').onclick = async () => {
+	const btn = $('f-runall'), st = $('f-runst');
+	if (runningAll) {
+		stopAll = true;
+		btn.textContent = 'Stopping...';
+		return;
+	}
+	runningAll = true;
+	stopAll = false;
+	btn.textContent = 'Stop';
+	const queue = [...$('cards').children].filter((c) => !c.hidden);
+	const total = queue.length, matched = {};
+	let done = 0;
+	const report = () => {
+		st.textContent = `${done} of ${total} trees run. Trees that matched the client render: ` +
+			TARGETS.map(([k]) => `${short(k).replace(/`/g, '')} ${matched[k] || 0}`).join(', ') + '.';
+	};
+	report();
+	const worker = async () => {
+		while (!stopAll && queue.length) {
+			const card = queue.shift();
+			await runCard(card);
+			for (const [k] of TARGETS) {
+				const pill = card.querySelector(`[data-pill="${k}"]`);
+				if (pill && pill.classList.contains('ok')) matched[k] = (matched[k] || 0) + 1;
+			}
+			done++;
+			report();
+		}
+	};
+	await Promise.all([worker(), worker()]);
+	if (stopAll) st.textContent = 'Stopped. ' + st.textContent;
+	runningAll = false;
+	btn.textContent = 'Run all in this browser';
+};
 
 $('run').onclick = runAll;
 $('stop').onclick = () => (stopped = true);

@@ -278,7 +278,7 @@ export const scenarios = {
 		render: () => <div><svg width="200" height="40"><Boundary fallback={<rect width="30" height="30" fill="#bbb" />}><Suspends server="a" client="x"><foreignObject width="120" height="40"><div><Counter id="in" /></div></foreignObject><circle cx="150" cy="20" r="12" fill="teal" /></Suspends></Boundary></svg><Counter id="z" /></div>
 	},
 	svgTitle: {
-		about: 'A boundary in an svg streams a title and a desc whose text has angle brackets and an ampersand, plus a circle. The text must be escaped on the server and read back identical to a client render.',
+		about: 'A boundary in an svg streams a title and a desc whose text has angle brackets and an ampersand, plus a circle. The text must read the same as in a client render, and the circle must be drawn.',
 		serverGates: ['a'], clientGates: ['x'],
 		render: () => <div><svg width="120" height="30"><Boundary fallback={<rect width="30" height="30" fill="#bbb" />}><Suspends server="a" client="x"><title>{'a < b & c'}</title><desc>{'d > e'}</desc><circle cx="15" cy="15" r="12" fill="teal" /></Suspends></Boundary></svg><Counter id="z" /></div>
 	},
@@ -399,7 +399,7 @@ export const scenarios = {
 		render: () => <div><Boundary fallback={<i>f</i>}><Suspends client="x"><Counter id="1" /></Suspends><Suspends client="y"><Counter id="2" /></Suspends></Boundary><Counter id="z" /></div>
 	},
 	lazyFirst: {
-		about: 'A boundary holds a child waiting on late client code, then a child streamed on gate a. Hydration stops at the first, so both counters must still end up in order, hydrated once.',
+		about: 'A boundary holds a child waiting on late client code, then a child streamed on gate a. Both counters must end up in order, hydrated once, after the code loads.',
 		serverGates: ['a'], clientGates: ['x'],
 		render: () => <div><Boundary fallback={<i>f</i>}><Suspends client="x"><Counter id="1" /></Suspends><Suspends server="a"><Counter id="2" /></Suspends></Boundary><Counter id="z" /></div>
 	},
@@ -439,12 +439,12 @@ export const scenarios = {
 		render: () => <div><Boundary fallback={fallbackText('F')}><Suspends server="a"><ul><li><Counter id="0" /></li><li><Passthrough><Suspends client="x"><Counter id="1" /><Suspends client="y"><Counter id="2" /></Suspends></Suspends></Passthrough></li></ul><Counter id="3" /></Suspends></Boundary><Counter id="z" /></div>
 	},
 	resuspend: {
-		about: 'A boundary streams on gate a and waits on late client code x, and inside it a child waits on other late client code y. The counter must show only after both load, hydrated once.',
+		about: 'A boundary streams on gate a and waits on late client code x, and inside it a child waits on other late client code y. The counter must end up hydrated once, after both have loaded.',
 		serverGates: ['a'], clientGates: ['x', 'y'],
 		render: () => <div><Boundary fallback={fallbackText('F')}><Suspends server="a" client="x"><Suspends client="y"><Counter id="in" /></Suspends></Suspends></Boundary><Counter id="z" /></div>
 	},
 	resuspendNoStream: {
-		about: 'Nothing streams. A boundary holds a child waiting on late client code x that contains a child waiting on y. The counter must show only after both load, hydrated once.',
+		about: 'Nothing streams. A boundary holds a child waiting on late client code x that contains a child waiting on y. The counter must end up hydrated once, after both have loaded.',
 		serverGates: [], clientGates: ['x', 'y'],
 		render: () => <div><Boundary fallback={fallbackText('F')}><Suspends client="x"><Suspends client="y"><Counter id="in" /></Suspends></Suspends></Boundary><Counter id="z" /></div>
 	},
@@ -523,7 +523,7 @@ export const scenarios = {
 		render: (st) => <div>{st.order.map((k) => k == 'n' ? <Counter key="n" id="n" /> : <Boundary key={k} fallback={fallbackText(k)}><Suspends server={k} client={k == 'a' ? 'x' : null}><Counter id={k} /></Suspends></Boundary>)}<Counter id="z" /></div>
 	},
 	toggle: {
-		about: 'A streamed boundary (gate a, late client code) is hidden and then shown again by actions while it may still be loading. If shown, its counter must appear once; the other counter must stay hydrated once.',
+		about: 'A streamed boundary (gate a, late client code) is hidden and then shown again by actions while it may still be loading. Its counter must end up shown once, and the other counter hydrated once.',
 		serverGates: ['a'], clientGates: ['x'], init: { show: true },
 		actions: { hide: () => ({ show: false }), show: () => ({ show: true }) }, seq: ['hide', 'show'],
 		render: (st) => <div>{st.show && <Boundary fallback={fallbackText('F')}><Suspends server="a" client="x"><Counter id="in" /></Suspends></Boundary>}<Counter id="z" /></div>
@@ -553,7 +553,7 @@ export const scenarios = {
 		render: (st) => <div><Boundary fallback={fallbackText('F')}><Suspends server="a" client="x"><Counter id="in" /><SuspendsLater on={st.on} /></Suspends></Boundary><Counter id="z" /></div>
 	},
 	laterNested: {
-		about: 'After the streamed outer boundary (gate a) has hydrated, an action makes one of its children suspend on late client code, while an inner boundary streams on gate b. All counters must end up in order, hydrated once.',
+		about: 'An action makes a child of the streamed outer boundary (gate a) suspend on late client code, at any point, while an inner boundary streams on gate b. All counters must end up in order, hydrated once.',
 		serverGates: ['a', 'b'], clientGates: ['late'], init: { on: false },
 		actions: { susp: () => ({ on: true }) }, seq: ['susp'],
 		render: (st) => <div><Boundary fallback={fallbackText('F')}><Suspends server="a"><Counter id="o" /><SuspendsLater on={st.on} /><Boundary fallback={fallbackText('G')}><Suspends server="b"><Counter id="i" /></Suspends></Boundary></Suspends></Boundary><Counter id="z" /></div>

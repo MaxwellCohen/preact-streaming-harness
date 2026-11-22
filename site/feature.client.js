@@ -1951,7 +1951,7 @@
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement("svg", { width: "200", height: "40" }, /* @__PURE__ */ createElement(Boundary, { fallback: /* @__PURE__ */ createElement("rect", { width: "30", height: "30", fill: "#bbb" }) }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement("foreignObject", { width: "120", height: "40" }, /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Counter, { id: "in" }))), /* @__PURE__ */ createElement("circle", { cx: "150", cy: "20", r: "12", fill: "teal" })))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     svgTitle: {
-      about: "A boundary in an svg streams a title and a desc whose text has angle brackets and an ampersand, plus a circle. The text must be escaped on the server and read back identical to a client render.",
+      about: "A boundary in an svg streams a title and a desc whose text has angle brackets and an ampersand, plus a circle. The text must read the same as in a client render, and the circle must be drawn.",
       serverGates: ["a"],
       clientGates: ["x"],
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement("svg", { width: "120", height: "30" }, /* @__PURE__ */ createElement(Boundary, { fallback: /* @__PURE__ */ createElement("rect", { width: "30", height: "30", fill: "#bbb" }) }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement("title", null, "a < b & c"), /* @__PURE__ */ createElement("desc", null, "d > e"), /* @__PURE__ */ createElement("circle", { cx: "15", cy: "15", r: "12", fill: "teal" })))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
@@ -2092,7 +2092,7 @@
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: /* @__PURE__ */ createElement("i", null, "f") }, /* @__PURE__ */ createElement(Suspends, { client: "x" }, /* @__PURE__ */ createElement(Counter, { id: "1" })), /* @__PURE__ */ createElement(Suspends, { client: "y" }, /* @__PURE__ */ createElement(Counter, { id: "2" }))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     lazyFirst: {
-      about: "A boundary holds a child waiting on late client code, then a child streamed on gate a. Hydration stops at the first, so both counters must still end up in order, hydrated once.",
+      about: "A boundary holds a child waiting on late client code, then a child streamed on gate a. Both counters must end up in order, hydrated once, after the code loads.",
       serverGates: ["a"],
       clientGates: ["x"],
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: /* @__PURE__ */ createElement("i", null, "f") }, /* @__PURE__ */ createElement(Suspends, { client: "x" }, /* @__PURE__ */ createElement(Counter, { id: "1" })), /* @__PURE__ */ createElement(Suspends, { server: "a" }, /* @__PURE__ */ createElement(Counter, { id: "2" }))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
@@ -2140,13 +2140,13 @@
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { server: "a" }, /* @__PURE__ */ createElement("ul", null, /* @__PURE__ */ createElement("li", null, /* @__PURE__ */ createElement(Counter, { id: "0" })), /* @__PURE__ */ createElement("li", null, /* @__PURE__ */ createElement(Passthrough, null, /* @__PURE__ */ createElement(Suspends, { client: "x" }, /* @__PURE__ */ createElement(Counter, { id: "1" }), /* @__PURE__ */ createElement(Suspends, { client: "y" }, /* @__PURE__ */ createElement(Counter, { id: "2" })))))), /* @__PURE__ */ createElement(Counter, { id: "3" }))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     resuspend: {
-      about: "A boundary streams on gate a and waits on late client code x, and inside it a child waits on other late client code y. The counter must show only after both load, hydrated once.",
+      about: "A boundary streams on gate a and waits on late client code x, and inside it a child waits on other late client code y. The counter must end up hydrated once, after both have loaded.",
       serverGates: ["a"],
       clientGates: ["x", "y"],
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement(Suspends, { client: "y" }, /* @__PURE__ */ createElement(Counter, { id: "in" })))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     resuspendNoStream: {
-      about: "Nothing streams. A boundary holds a child waiting on late client code x that contains a child waiting on y. The counter must show only after both load, hydrated once.",
+      about: "Nothing streams. A boundary holds a child waiting on late client code x that contains a child waiting on y. The counter must end up hydrated once, after both have loaded.",
       serverGates: [],
       clientGates: ["x", "y"],
       render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { client: "x" }, /* @__PURE__ */ createElement(Suspends, { client: "y" }, /* @__PURE__ */ createElement(Counter, { id: "in" })))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
@@ -2246,7 +2246,7 @@
       render: (st) => /* @__PURE__ */ createElement("div", null, st.order.map((k) => k == "n" ? /* @__PURE__ */ createElement(Counter, { key: "n", id: "n" }) : /* @__PURE__ */ createElement(Boundary, { key: k, fallback: fallbackText(k) }, /* @__PURE__ */ createElement(Suspends, { server: k, client: k == "a" ? "x" : null }, /* @__PURE__ */ createElement(Counter, { id: k })))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     toggle: {
-      about: "A streamed boundary (gate a, late client code) is hidden and then shown again by actions while it may still be loading. If shown, its counter must appear once; the other counter must stay hydrated once.",
+      about: "A streamed boundary (gate a, late client code) is hidden and then shown again by actions while it may still be loading. Its counter must end up shown once, and the other counter hydrated once.",
       serverGates: ["a"],
       clientGates: ["x"],
       init: { show: true },
@@ -2291,7 +2291,7 @@
       render: (st) => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement(Counter, { id: "in" }), /* @__PURE__ */ createElement(SuspendsLater, { on: st.on }))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     },
     laterNested: {
-      about: "After the streamed outer boundary (gate a) has hydrated, an action makes one of its children suspend on late client code, while an inner boundary streams on gate b. All counters must end up in order, hydrated once.",
+      about: "An action makes a child of the streamed outer boundary (gate a) suspend on late client code, at any point, while an inner boundary streams on gate b. All counters must end up in order, hydrated once.",
       serverGates: ["a", "b"],
       clientGates: ["late"],
       init: { on: false },

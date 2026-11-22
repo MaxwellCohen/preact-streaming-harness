@@ -2,13 +2,35 @@
 
 Runs the same Suspense trees through React and through any pair of Preact / preact-render-to-string checkouts, in a real browser, under random orderings of what a streamed page can do.
 
+The browser version runs at https://preact-streaming-harness.to-email-max.workers.dev.
+
+## Set up
+
+The Preact builds are bundled from source, from checkouts in a `wt/` folder next to this one (or set `PREACT_DIR` to the folder that holds `wt/`):
+
+| Folder | Repository | Branch or commit | Target |
+| --- | --- | --- | --- |
+| `wt/base-preact` | preactjs/preact | `main` | `main` |
+| `wt/base-rts` | preactjs/preact-render-to-string | `main` | `main`, `newOnMain` |
+| `wt/feature-preact` | preactjs/preact | `feature/dpu-streaming` (preactjs/preact#5401) | `feature` |
+| `wt/feature-rts` | preactjs/preact-render-to-string | `feature/dpu-streaming` (preactjs/preact-render-to-string#504) | `feature` |
+| `wt/preact` | MaxwellCohen/preact | `dpu-boundary-hydration` (MaxwellCohen/preact#4) | `newOnMain`, `island`, `dpu` |
+| `wt/rts-island` | MaxwellCohen/preact-render-to-string | `island-boundary-streaming` (MaxwellCohen/preact-render-to-string#12) | `island` |
+| `wt/rts` | MaxwellCohen/preact-render-to-string | `dpu-boundary-streaming` (MaxwellCohen/preact-render-to-string#11) | `dpu` |
+
+Each Preact checkout needs its dependencies installed. Then:
+
 ```
 npm install
-node run.mjs target=dpu            # this work (see targets.mjs)
+node run.mjs target=dpu            # step 2: #4 + #11 (see targets.mjs)
+node run.mjs target=island         # step 1: #4 + #12
 node run.mjs target=react          # the reference
 node run.mjs target=main           # upstream main (<preact-island>)
-node run.mjs target=feature        # upstream feature/dpu-streaming
+node run.mjs target=newOnMain      # #4 alone, render-to-string main
+node run.mjs target=feature        # preactjs/preact#5401 + preactjs/preact-render-to-string#504
 ```
+
+React always hydrates the whole document, as it expects for streaming. Playwright's Chrome channel runs the default runs, and `browser=firefox|webkit` needs Playwright's own browsers installed.
 
 Options: `n=40` schedules per scenario, `seed=1`, `only=a,b`, `split=0.25` (share of chunks written in two halves), `cut=0.1` (share of runs whose connection drops), `mode=async` (one write through `renderToStringAsync`), `mode=doc` (the framework renders `<html>` and hydrates the document), `browser=firefox|webkit` (no native `<template for>`), `trace=1 raw=1 litter=1` for debugging, `order=ab sched="W w2 H w2"` to replay one run.
 

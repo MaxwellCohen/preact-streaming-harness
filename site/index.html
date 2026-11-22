@@ -98,6 +98,7 @@ body>iframe{position:fixed;left:-10000px;top:0;width:600px;height:400px;border:0
 <h1>Streaming hydration harness</h1>
 <p>Each test takes a tree with Suspense boundaries and streams it from the server, in several parts, into an iframe with <code>document.write</code>, so the real HTML parser sees it. The page is written in a random order mixed with hydration, lazy components finishing, re-renders, button clicks, reorders, hiding and showing, unmounts, parts split in two at a random byte, and connections that drop. When everything has arrived, the same tree is rendered from scratch next to it with the same actions, and the two are compared.</p>
 <p>A run fails when the hydrated DOM differs from that fresh render (right away, after clicking every button, or after one more re-render), an effect ran twice or a ref was missing, an id shows up twice, or anything was logged as an error. Not counted as failures: <b>glitch</b> (an id was visible twice at some step) and <b>kept</b> (share of buttons still the nodes the parser created, so server DOM was hydrated rather than replaced).</p>
+<p>Source code: <a href="https://github.com/MaxwellCohen/preact-streaming-harness">MaxwellCohen/preact-streaming-harness</a>.</p>
 <p>Work compared: the client half, <a href="https://github.com/MaxwellCohen/preact/pull/4">MaxwellCohen/preact#4</a> (also shown on its own, with render-to-string <code>main</code>), with step 1, <a href="https://github.com/MaxwellCohen/preact-render-to-string/pull/12">MaxwellCohen/preact-render-to-string#12</a> (boundary ranges, <code>&lt;preact-island&gt;</code> chunks), and step 2, <a href="https://github.com/MaxwellCohen/preact-render-to-string/pull/11">MaxwellCohen/preact-render-to-string#11</a> (the same ranges, <code>&lt;template for&gt;</code> chunks).</p>
 
 <h2>Totals</h2>
@@ -129,6 +130,8 @@ body>iframe{position:fixed;left:-10000px;top:0;width:600px;height:400px;border:0
 <label><input type="checkbox" id="f-fail"> only failing</label>
 <label class="f2">Scenario <input type="search" id="f-name" placeholder="filter by name"></label>
 <button type="button" class="sec" id="f-src">Show all JSX</button>
+<button type="button" class="sec" id="f-runall">Run all in this browser</button>
+<span class="mute" id="f-runst"></span>
 <span class="mute" id="f-count"></span>
 </div>
 <div id="cards"></div>
