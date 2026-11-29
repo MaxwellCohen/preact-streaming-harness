@@ -14,19 +14,19 @@ The Preact builds are bundled from source, from checkouts in a `wt/` folder next
 | `wt/base-rts` | preactjs/preact-render-to-string | `main` | `main`, `newOnMain` |
 | `wt/feature-preact` | preactjs/preact | `feature/dpu-streaming` (preactjs/preact#5401) | `feature` |
 | `wt/feature-rts` | preactjs/preact-render-to-string | `feature/dpu-streaming` (preactjs/preact-render-to-string#504) | `feature` |
-| `wt/preact` | MaxwellCohen/preact | `dpu-boundary-hydration` (MaxwellCohen/preact#4) | `newOnMain`, `island`, `dpu` |
-| `wt/rts-island` | MaxwellCohen/preact-render-to-string | `island-boundary-streaming` (MaxwellCohen/preact-render-to-string#12) | `island` |
-| `wt/rts` | MaxwellCohen/preact-render-to-string | `dpu-boundary-streaming` (MaxwellCohen/preact-render-to-string#11) | `dpu` |
+| `wt/preact` | MaxwellCohen/preact | `dpu-boundary-hydration` (preactjs/preact#5407) | `newOnMain`, `island`, `dpu` |
+| `wt/rts-island` | MaxwellCohen/preact-render-to-string | `island-boundary-streaming` (preactjs/preact-render-to-string#508) | `island` |
+| `wt/rts` | MaxwellCohen/preact-render-to-string | `dpu-boundary-streaming` (preactjs/preact-render-to-string#509) | `dpu` |
 
 Each Preact checkout needs its dependencies installed. Then:
 
 ```
 npm install
-node run.mjs target=dpu            # step 2: #4 + #11 (see targets.mjs)
-node run.mjs target=island         # step 1: #4 + #12
+node run.mjs target=dpu            # step 2: #5407 + #509 (see targets.mjs)
+node run.mjs target=island         # step 1: #5407 + #508
 node run.mjs target=react          # the reference
 node run.mjs target=main           # upstream main (<preact-island>)
-node run.mjs target=newOnMain      # #4 alone, render-to-string main
+node run.mjs target=newOnMain      # #5407 alone, render-to-string main
 node run.mjs target=feature        # preactjs/preact#5401 + preactjs/preact-render-to-string#504
 ```
 

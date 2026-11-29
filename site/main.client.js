@@ -36,7 +36,7 @@
   function _catchError(error, vnode, oldVNode, errorInfo) {
     let component, ctor, handled;
     for (; vnode = vnode.__; ) {
-      if ((component = vnode.__c) && !(component.__g & COMPONENT_PROCESSING_EXCEPTION)) {
+      if ((component = vnode.__c) && (vnode = component.__v) && !(component.__g & COMPONENT_PROCESSING_EXCEPTION)) {
         component.__g |= COMPONENT_FORCE;
         try {
           ctor = component.constructor;
@@ -138,17 +138,17 @@
   };
   BaseComponent.prototype.render = Fragment;
   function getDomSibling(vnode, childIndex) {
-    if (childIndex == NULL) {
-      return vnode.__ && getDomSibling(vnode.__, vnode.__i + 1);
-    }
-    let sibling;
-    for (; childIndex < vnode.__k.length; childIndex++) {
-      sibling = vnode.__k[childIndex];
-      if (sibling && sibling.__e) {
-        return sibling.__e;
+    if (childIndex != NULL) {
+      let sibling;
+      for (; childIndex < vnode.__k.length; childIndex++) {
+        sibling = vnode.__k[childIndex];
+        if (sibling && sibling.__e) {
+          return sibling.__e;
+        }
       }
+      if (typeof vnode.type != "function" || vnode.props.__P) return NULL;
     }
-    return typeof vnode.type == "function" && !vnode.props.__P ? getDomSibling(vnode) : NULL;
+    return vnode.__ && getDomSibling(vnode.__, vnode.__i + 1);
   }
   var rerenderQueue = [];
   var prevDebounce;
@@ -167,12 +167,13 @@
     try {
       let c, l = 1, oldVNode, newVNode, oldDom, parentDom, commitQueue, refQueue;
       while (rerenderQueue.length) {
+        if (options_default.__k) options_default.__k();
         if (rerenderQueue.length > l) {
           rerenderQueue.sort(depthSort);
         }
         c = rerenderQueue.shift();
         l = rerenderQueue.length;
-        if (c.__g & COMPONENT_DIRTY && (parentDom = c.__P)) {
+        if (c && c.__g & COMPONENT_DIRTY && (parentDom = c.__P)) {
           oldVNode = c.__v;
           oldDom = oldVNode.__e;
           commitQueue = [];
@@ -254,6 +255,7 @@
           );
         }
       }
+      if (oldVNode.__) oldVNode.__ = NULL;
       firstChildDom = firstChildDom || newDom;
       if (childVNode.__u & INSERT_VNODE) {
         oldDom = insert(childVNode, oldDom, parentDom, !oldVNode.__v);
@@ -394,9 +396,10 @@
       let children = parentVNode.__k;
       if (children) {
         for (let i2 = 0; i2 < children.length; i2++) {
-          if (children[i2]) {
-            children[i2].__ = parentVNode;
-            oldDom = insert(children[i2], oldDom, parentDom, false);
+          const child = children[i2];
+          if (child) {
+            child.__ = parentVNode;
+            oldDom = insert(child, oldDom, parentDom, false);
           }
         }
       }
@@ -501,9 +504,8 @@
       }
     } else if (name[0] == "o" && name[1] == "n") {
       if (typeof value != "function") value = NULL;
-      if (typeof oldValue != "function") oldValue = NULL;
       (dom.__e || (dom.__e = {}))[name] = value;
-      if (!value || !oldValue) {
+      if (!value || typeof oldValue != "function") {
         const proxy = eventProxies[name] || (eventProxies[name] = createEventProxy(name));
         (dom.__a || (dom.__a = {}))[name] = eventClock;
         useCapture = name != (name = name.replace(CAPTURE_REGEX, "$1"));
@@ -660,12 +662,13 @@
         c.props = newProps;
         c.__P = parentDom;
         c.__g &= ~COMPONENT_FORCE;
-        let renderHook = options_default.__r, count = isClassComponent ? 25 : 0;
+        const renderHook = options_default.__r;
+        let remaining = isClassComponent ? 1 : 25;
         do {
           c.__g &= ~COMPONENT_DIRTY;
           if (renderHook) renderHook(newVNode);
           tmp = c.render(c.props, c.state = c.__s, c.context);
-        } while (c.__g & COMPONENT_DIRTY && ++count < 25);
+        } while (c.__g & COMPONENT_DIRTY && --remaining);
         if (isClassComponent) {
           EMPTY_ARR.push.apply(c.__h, c.__k);
           c.__k = [];
@@ -763,7 +766,13 @@
         if (!newVNode.__k) {
           newVNode.__k = oldVNode.__k || [];
         }
+        newVNode.__k.some((vnode) => {
+          if (vnode) vnode.__ = newVNode;
+        });
         if (!(e && e.then)) markAsForce(newVNode);
+        if ((tmp = oldVNode.__c) && tmp.__v != newVNode) {
+          (newVNode.__c = tmp).__v = newVNode;
+        }
         options_default.__e(e, newVNode, oldVNode);
       }
     } else {
@@ -1087,6 +1096,7 @@
   var oldBeforeUnmount = options2.unmount;
   var RAF_TIMEOUT = 35;
   var prevRaf;
+  options2.__k = flushUnmountCleanups;
   options2.__r = (vnode) => {
     if (oldBeforeRender) oldBeforeRender(vnode);
     const component = vnode.__c;
@@ -1200,28 +1210,31 @@
       if (!currentComponent.__f) {
         currentComponent.__f = true;
         const prevScu = currentComponent.shouldComponentUpdate;
-        currentComponent.shouldComponentUpdate = function(p, s, c) {
-          const hooks = this.__hooks;
-          if (!hooks) return true;
-          let updatedHook = false;
-          let shouldUpdate = this.props != p;
-          hooks.__.some((hookItem) => {
-            if (hookItem.__N) {
-              updatedHook = true;
-              if (!ObjectIs(hookItem.__[0], hookItem.__N[0])) {
-                shouldUpdate = true;
-              }
-            }
-          });
-          if (prevScu) {
-            const result = prevScu.call(this, p, s, c);
-            return updatedHook ? result || shouldUpdate : result;
-          }
-          return !updatedHook || shouldUpdate;
-        };
+        currentComponent.shouldComponentUpdate = createHookScu(prevScu);
       }
     }
     return hookState.__;
+  }
+  function createHookScu(prevScu) {
+    return function(p, s, c) {
+      const hooks = this.__hooks;
+      if (!hooks) return true;
+      let updatedHook = false;
+      let shouldUpdate = this.props != p;
+      hooks.__.some((hookItem) => {
+        if (hookItem.__N) {
+          updatedHook = true;
+          if (!ObjectIs(hookItem.__[0], hookItem.__N[0])) {
+            shouldUpdate = true;
+          }
+        }
+      });
+      if (prevScu) {
+        const result = prevScu.call(this, p, s, c);
+        return updatedHook ? result || shouldUpdate : result;
+      }
+      return !updatedHook || shouldUpdate;
+    };
   }
   function useEffect(callback, args) {
     const state = getHookState(3);
@@ -1268,18 +1281,30 @@
     }
     return state.__;
   }
+  function flushUnmountCleanups(isPaint) {
+    let state, deferred = [];
+    while (state = unmountCleanups.shift()) {
+      try {
+        invokeCleanup(state);
+      } catch (e) {
+        if (isPaint) {
+          state = /** @type {any} */
+          state.__P;
+          options2.__e(e, { __: state && state.__v });
+        } else {
+          state.__c = () => {
+            throw e;
+          };
+          deferred.push(state);
+        }
+      }
+    }
+    unmountCleanups = deferred;
+  }
   function flushAfterPaintEffects() {
     let component;
     do {
-      while (component = unmountCleanups.shift()) {
-        try {
-          invokeCleanup(component);
-        } catch (e) {
-          component = /** @type {any} */
-          component.__P;
-          options2.__e(e, { __: component && component.__v });
-        }
-      }
+      flushUnmountCleanups(1);
       while (component = afterPaintEffects.shift()) {
         const hooks = component.__hooks;
         if (!component.__P || !hooks) continue;
@@ -1401,6 +1426,14 @@
       return this.class;
     }
   };
+  function normalizeSelect(props, normalizedProps) {
+    let selected = normalizedProps.defaultValue != null ? normalizedProps.defaultValue : normalizedProps.multiple && Array.isArray(normalizedProps.value) ? normalizedProps.value : null;
+    if (selected != null) {
+      normalizedProps.value = toChildArray(props.children).forEach((child) => {
+        child.props.selected = normalizedProps.multiple ? selected.indexOf(child.props.value) != -1 : selected == child.props.value;
+      });
+    }
+  }
   function handleDomVNode(vnode) {
     let props = vnode.props, type = vnode.type, normalizedProps = {}, isNonDashedType = type.indexOf("-") == -1;
     for (let i2 in props) {
@@ -1442,21 +1475,14 @@
             i2 = "oninputCapture";
           }
         }
-      } else if (isNonDashedType && CAMEL_PROPS.test(i2)) {
+      } else if (isNonDashedType && i2 != "children" && CAMEL_PROPS.test(i2)) {
         i2 = i2.replace(CAMEL_REPLACE, "-$&").toLowerCase();
       } else if (value === null) {
         value = void 0;
       }
       normalizedProps[i2] = value;
     }
-    if (type == "select") {
-      let selected = normalizedProps.defaultValue != null ? normalizedProps.defaultValue : normalizedProps.multiple && Array.isArray(normalizedProps.value) ? normalizedProps.value : null;
-      if (selected != null) {
-        normalizedProps.value = toChildArray(props.children).forEach((child) => {
-          child.props.selected = normalizedProps.multiple ? selected.indexOf(child.props.value) != -1 : selected == child.props.value;
-        });
-      }
-    }
+    if (type == "select") normalizeSelect(props, normalizedProps);
     if (props.class && !props.className) {
       normalizedProps.class = props.class;
       Object.defineProperty(
@@ -2289,6 +2315,49 @@
       render: (st, tick) => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement("span", { "data-t": tick, title: "t" + tick }, "attr"), /* @__PURE__ */ createElement(Counter, { id: "in" }))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
     }
   };
+  Object.assign(scenarios, {
+    extNode: {
+      about: "A boundary streams three children, while an extension adds a node right after the chunk while it is still streaming (each chunk is cut in two). The chunk must still be patched whole, in order.",
+      serverGates: ["a"],
+      clientGates: ["x"],
+      render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement("p", null, "one"), /* @__PURE__ */ createElement(Counter, { id: "in" }), /* @__PURE__ */ createElement("p", null, "two"))), /* @__PURE__ */ createElement(Counter, { id: "after" })),
+      ext: true,
+      split: 1
+    },
+    extNodeNested: {
+      ...scenarios.nested,
+      about: "nested, while an extension adds a node right after each chunk while it is still streaming (every write is cut in two). Both chunks must still be patched whole.",
+      ext: true,
+      split: 1
+    },
+    foreignScript: {
+      ...scenarios.basic,
+      about: "basic, but another script takes the chunks and drops them, so nothing ever patches the range. Once the document loads the boundary must render on the client instead of waiting forever.",
+      foreign: true
+    },
+    foreignScriptNested: {
+      ...scenarios.nested,
+      about: "nested, but another script takes the chunks and drops them. Both boundaries must render on the client once the document loads.",
+      foreign: true
+    },
+    moduleHydrate: {
+      ...scenarios.basic,
+      about: "basic, hydrated when the response is parsed but before DOMContentLoaded, as a module script would.",
+      interactive: true
+    },
+    moduleHydrateCut: {
+      ...scenarios.nested,
+      about: "nested, hydrated when the response is parsed but before DOMContentLoaded, with the response often cut off first: a range still pending then must render on the client.",
+      interactive: true,
+      cut: 0.6
+    },
+    annotationXml: {
+      about: "A boundary inside a MathML annotation-xml with MathML content (encoding MathML-Content). Its content must stay in the MathML namespace. (Not text/html: Preact's client render keeps that in MathML too, unlike the HTML parser.)",
+      serverGates: ["a"],
+      clientGates: ["x"],
+      render: () => /* @__PURE__ */ createElement("div", null, /* @__PURE__ */ createElement("math", null, /* @__PURE__ */ createElement("semantics", null, /* @__PURE__ */ createElement("mi", null, "x"), /* @__PURE__ */ createElement("annotation-xml", { encoding: "MathML-Content" }, /* @__PURE__ */ createElement(Boundary, { fallback: /* @__PURE__ */ createElement("ci", null, "f") }, /* @__PURE__ */ createElement(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ createElement("apply", null, /* @__PURE__ */ createElement("ci", null, "y"))))))), /* @__PURE__ */ createElement(Counter, { id: "z" }))
+    }
+  });
   function App({ name, ctl }) {
     const sc = scenarios[name];
     const [st, setSt] = useState(sc.init || {});
@@ -2309,7 +2378,7 @@
   }
 
   // client-entry.jsx
-  var SKIP = /^(script|template|link|style|preact-island)$/;
+  var SKIP = /^(script|template|link|style|preact-island|ext-node)$/;
   function ser(n) {
     let o = "";
     for (const c of n.childNodes) {

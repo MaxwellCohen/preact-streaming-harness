@@ -9,10 +9,10 @@ const site = here + 'site/';
 const names = {
 	react: 'React 19.3.1',
 	main: 'Preact main (`<preact-island>`)',
-	newOnMain: 'MaxwellCohen/preact#4 alone, render-to-string `main`',
+	newOnMain: 'preactjs/preact#5407 alone, render-to-string `main`',
 	feature: 'preactjs/preact#5401 + preactjs/preact-render-to-string#504 (the reverted DPU work, with every upstream fix)',
-	island: 'Step 1: boundary ranges + `<preact-island>` (MaxwellCohen/preact#4 + MaxwellCohen/preact-render-to-string#12)',
-	dpu: 'Step 2: boundary ranges + `<template for>` (MaxwellCohen/preact#4 + MaxwellCohen/preact-render-to-string#11)'
+	island: 'Step 1: boundary ranges + `<preact-island>` (preactjs/preact#5407 + preactjs/preact-render-to-string#508)',
+	dpu: 'Step 2: boundary ranges + `<template for>` (preactjs/preact#5407 + preactjs/preact-render-to-string#509)'
 };
 const MAX_ORDERS = 6;
 
@@ -145,6 +145,7 @@ for (const label of Object.keys(names)) {
 		return {
 			name, about: sc.about || '', serverGates: sc.serverGates, clientGates: sc.clientGates, seq: sc.seq || [],
 			expectErrors: !!sc.expectErrors, dupOk: !!sc.dupOk,
+			ext: !!sc.ext, foreign: !!sc.foreign, interactive: !!sc.interactive, split: sc.split, cut: sc.cut,
 			source: src[name] || ''
 		};
 	});

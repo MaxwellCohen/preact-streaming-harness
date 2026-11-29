@@ -15147,6 +15147,49 @@
       render: (st, tick) => /* @__PURE__ */ (0, import_react.createElement)("div", null, /* @__PURE__ */ (0, import_react.createElement)(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ (0, import_react.createElement)(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ (0, import_react.createElement)("span", { "data-t": tick, title: "t" + tick }, "attr"), /* @__PURE__ */ (0, import_react.createElement)(Counter, { id: "in" }))), /* @__PURE__ */ (0, import_react.createElement)(Counter, { id: "z" }))
     }
   };
+  Object.assign(scenarios, {
+    extNode: {
+      about: "A boundary streams three children, while an extension adds a node right after the chunk while it is still streaming (each chunk is cut in two). The chunk must still be patched whole, in order.",
+      serverGates: ["a"],
+      clientGates: ["x"],
+      render: () => /* @__PURE__ */ (0, import_react.createElement)("div", null, /* @__PURE__ */ (0, import_react.createElement)(Boundary, { fallback: fallbackText("F") }, /* @__PURE__ */ (0, import_react.createElement)(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ (0, import_react.createElement)("p", null, "one"), /* @__PURE__ */ (0, import_react.createElement)(Counter, { id: "in" }), /* @__PURE__ */ (0, import_react.createElement)("p", null, "two"))), /* @__PURE__ */ (0, import_react.createElement)(Counter, { id: "after" })),
+      ext: true,
+      split: 1
+    },
+    extNodeNested: {
+      ...scenarios.nested,
+      about: "nested, while an extension adds a node right after each chunk while it is still streaming (every write is cut in two). Both chunks must still be patched whole.",
+      ext: true,
+      split: 1
+    },
+    foreignScript: {
+      ...scenarios.basic,
+      about: "basic, but another script takes the chunks and drops them, so nothing ever patches the range. Once the document loads the boundary must render on the client instead of waiting forever.",
+      foreign: true
+    },
+    foreignScriptNested: {
+      ...scenarios.nested,
+      about: "nested, but another script takes the chunks and drops them. Both boundaries must render on the client once the document loads.",
+      foreign: true
+    },
+    moduleHydrate: {
+      ...scenarios.basic,
+      about: "basic, hydrated when the response is parsed but before DOMContentLoaded, as a module script would.",
+      interactive: true
+    },
+    moduleHydrateCut: {
+      ...scenarios.nested,
+      about: "nested, hydrated when the response is parsed but before DOMContentLoaded, with the response often cut off first: a range still pending then must render on the client.",
+      interactive: true,
+      cut: 0.6
+    },
+    annotationXml: {
+      about: "A boundary inside a MathML annotation-xml with MathML content (encoding MathML-Content). Its content must stay in the MathML namespace. (Not text/html: Preact's client render keeps that in MathML too, unlike the HTML parser.)",
+      serverGates: ["a"],
+      clientGates: ["x"],
+      render: () => /* @__PURE__ */ (0, import_react.createElement)("div", null, /* @__PURE__ */ (0, import_react.createElement)("math", null, /* @__PURE__ */ (0, import_react.createElement)("semantics", null, /* @__PURE__ */ (0, import_react.createElement)("mi", null, "x"), /* @__PURE__ */ (0, import_react.createElement)("annotation-xml", { encoding: "MathML-Content" }, /* @__PURE__ */ (0, import_react.createElement)(Boundary, { fallback: /* @__PURE__ */ (0, import_react.createElement)("ci", null, "f") }, /* @__PURE__ */ (0, import_react.createElement)(Suspends, { server: "a", client: "x" }, /* @__PURE__ */ (0, import_react.createElement)("apply", null, /* @__PURE__ */ (0, import_react.createElement)("ci", null, "y"))))))), /* @__PURE__ */ (0, import_react.createElement)(Counter, { id: "z" }))
+    }
+  });
   function App({ name, ctl }) {
     const sc = scenarios[name];
     const [st, setSt] = (0, import_react.useState)(sc.init || {});
@@ -15167,7 +15210,7 @@
   }
 
   // client-entry.jsx
-  var SKIP = /^(script|template|link|style|preact-island)$/;
+  var SKIP = /^(script|template|link|style|preact-island|ext-node)$/;
   function ser(n) {
     let o = "";
     for (const c of n.childNodes) {

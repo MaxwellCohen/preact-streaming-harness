@@ -24,7 +24,7 @@ export function makeGen({ seed = 1, split = 0.25, cut = 0, wait } = {}) {
 	function genSchedule(sc, nWrites) {
 		const ws = [];
 		for (let i = 0; i < nWrites; i++) {
-			if (rnd() < split) ws.push('Wa:' + rnd().toFixed(3), 'Wb');
+			if (rnd() < (sc.split ?? split)) ws.push('Wa:' + rnd().toFixed(3), 'Wb');
 			else ws.push('W');
 		}
 		const hPos = Math.floor(rnd() * (ws.length + 1));
@@ -38,7 +38,8 @@ export function makeGen({ seed = 1, split = 0.25, cut = 0, wait } = {}) {
 		]);
 		const tail = mergeRandom([ws.slice(hPos), client]);
 		const ev = [...ws.slice(0, hPos), 'H', ...tail];
-		if (cut && rnd() < cut)
+		const cutP = sc.cut ?? cut;
+		if (cutP && rnd() < cutP)
 			ev.splice(hPos + 1 + Math.floor(rnd() * (ev.length - hPos)), 0, 'CUT');
 		const wmode = wait || pick(['mix', 'mix', 'macro', 'micro']);
 		const out = [];
@@ -59,7 +60,7 @@ export function makeGen({ seed = 1, split = 0.25, cut = 0, wait } = {}) {
 	return { rnd, pick, shuffle, genSchedule };
 }
 
-export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle, canonIds, noMount, expectErrors, dupOk, doc, mount }) => {
+export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle, canonIds, noMount, expectErrors, dupOk, doc, ext, foreign, interactive, mount }) => {
 	const f = document.createElement('iframe');
 	(mount || document.body).append(f);
 	const w = f.contentWindow,
@@ -93,6 +94,26 @@ export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle
 			f.style.height = Math.min(700, Math.max(60, d.documentElement.scrollHeight + 8)) + 'px';
 		} catch {}
 	};
+	// A browser extension: a node right after every chunk, as soon as it's parsed
+	if (ext)
+		new w.MutationObserver((rs) => {
+			for (const r of rs)
+				for (const n of r.addedNodes)
+					if (/^(preact-island|template)$/.test(n.localName) && !n.__ext) {
+						n.__ext = true;
+						n.after(d.createElement('ext-node'));
+					}
+		}).observe(d, { childList: true, subtree: true });
+	// Another script that takes the chunks first and drops them
+	if (foreign)
+		w.customElements.define(
+			'preact-island',
+			class extends w.HTMLElement {
+				connectedCallback() {
+					this.remove();
+				}
+			}
+		);
 	const H = w.__H,
 		sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 	const wait = async (m) => {
@@ -130,6 +151,14 @@ export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle
 			// the last part only closes the document: cutting it tests the parser
 			const s = writes[wi++];
 			let at = wi == writes.length ? s.length : Math.floor(+op.slice(3) * s.length);
+			// with an extension on the page, cut inside the chunk: it is still
+			// streaming when the extension's node lands after it
+			const open = ext ? s.search(/<(preact-island|template)[ >]/) : -1;
+			if (open >= 0) {
+				const from = s.indexOf('>', open) + 1,
+					to = s.indexOf(s[open + 1] == 'p' ? '</preact-island>' : '</template>', from);
+				if (to > from) at = from + Math.floor(+op.slice(3) * (to - from));
+			}
 			// a response that ends on `<` or `</` leaves that text in the page,
 			// whatever rendered it
 			while (at && (s[at - 1] == '<' || s.slice(at - 2, at) == '</')) at--;
@@ -142,6 +171,14 @@ export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle
 	};
 	try {
 		d.write(writes[wi++]);
+		// after the shell's init script, so it replaces $PRS
+		if (foreign)
+			w.$PRS = () => {
+				const s = d.currentScript;
+				if (s.previousElementSibling && s.previousElementSibling.localName == 'template')
+					s.previousElementSibling.remove();
+				s.remove();
+			};
 		for (const e of schedule) {
 			if (e[0] == 'w') {
 				await wait(e);
@@ -158,7 +195,22 @@ export const inPage = async ({ name, writes, schedule, bundle, cs, trace, settle
 				wi = writes.length;
 				half = '';
 			} else if (e[0] == 'W') write(e);
-			else if (e == 'H')
+			else if (e == 'H' && interactive) {
+				// the rest of the response (unless it was cut), then hydrate where a
+				// module script runs: parsed, before DOMContentLoaded
+				if (half) d.write(half), (half = '');
+				while (wi < writes.length) d.write(writes[wi++]);
+				let state;
+				d.addEventListener('readystatechange', () => {
+					if (d.readyState == 'interactive' && !ctl) {
+						state = d.readyState;
+						ctl = H.mk(name, root(), true, (m) => recoverable.push(m), doc);
+					}
+				});
+				d.close();
+				if (state != 'interactive')
+					throw { phase: 'interactive', got: 'hydrated at ' + d.readyState, want: 'interactive' };
+			} else if (e == 'H')
 				ctl = H.mk(name, root(), true, (m) => recoverable.push(m), doc);
 			else if (e[0] == 'C') H.gate('c:' + e.slice(2)).open();
 			else if (e == 'U') ctl.bump(), events.push(['U']);
