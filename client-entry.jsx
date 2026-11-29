@@ -1,7 +1,7 @@
 import { h, mount, FW } from 'fw';
 import { App, Doc, env, gate, scenarios } from './scenarios.jsx';
 
-const SKIP = /^(script|template|link|style|preact-island)$/;
+const SKIP = /^(script|template|link|style|preact-island|ext-node)$/;
 /** Elements and text only: what the user sees, whatever markers are around it. */
 function ser(n) {
 	let o = '';

@@ -575,6 +575,51 @@ export const scenarios = {
 	}
 };
 
+// --- the page around the stream --------------------------------------
+// The same trees with something else on the page: `ext` adds a node after
+// every chunk as soon as it is parsed (a browser extension), `foreign` puts
+// another script in charge of the chunks first (another version's, or none
+// that reaches the range), `interactive` hydrates once the response is
+// parsed but before DOMContentLoaded (a module script).
+Object.assign(scenarios, {
+	extNode: {
+		about: 'A boundary streams three children, while an extension adds a node right after the chunk while it is still streaming (each chunk is cut in two). The chunk must still be patched whole, in order.',
+		serverGates: ['a'], clientGates: ['x'],
+		render: () => <div><Boundary fallback={fallbackText('F')}><Suspends server="a" client="x"><p>one</p><Counter id="in" /><p>two</p></Suspends></Boundary><Counter id="after" /></div>,
+		ext: true, split: 1
+	},
+	extNodeNested: {
+		...scenarios.nested,
+		about: 'nested, while an extension adds a node right after each chunk while it is still streaming (every write is cut in two). Both chunks must still be patched whole.',
+		ext: true, split: 1
+	},
+	foreignScript: {
+		...scenarios.basic,
+		about: 'basic, but another script takes the chunks and drops them, so nothing ever patches the range. Once the document loads the boundary must render on the client instead of waiting forever.',
+		foreign: true
+	},
+	foreignScriptNested: {
+		...scenarios.nested,
+		about: 'nested, but another script takes the chunks and drops them. Both boundaries must render on the client once the document loads.',
+		foreign: true
+	},
+	moduleHydrate: {
+		...scenarios.basic,
+		about: 'basic, hydrated when the response is parsed but before DOMContentLoaded, as a module script would.',
+		interactive: true
+	},
+	moduleHydrateCut: {
+		...scenarios.nested,
+		about: 'nested, hydrated when the response is parsed but before DOMContentLoaded, with the response often cut off first: a range still pending then must render on the client.',
+		interactive: true, cut: 0.6
+	},
+	annotationXml: {
+		about: 'A boundary inside a MathML annotation-xml with MathML content (encoding MathML-Content). Its content must stay in the MathML namespace. (Not text/html: Preact\'s client render keeps that in MathML too, unlike the HTML parser.)',
+		serverGates: ['a'], clientGates: ['x'],
+		render: () => <div><math><semantics><mi>x</mi><annotation-xml encoding="MathML-Content"><Boundary fallback={<ci>f</ci>}><Suspends server="a" client="x"><apply><ci>y</ci></apply></Suspends></Boundary></annotation-xml></semantics></math><Counter id="z" /></div>
+	}
+});
+
 export function App({ name, ctl }) {
 	const sc = scenarios[name];
 	const [st, setSt] = useState(sc.init || {});
